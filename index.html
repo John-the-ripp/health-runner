@@ -1,0 +1,1708 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>The Health Runner</title>
+    <!-- Tailwind CSS for UI styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+    <!-- Custom CSS for the game -->
+    <style>
+      body {
+        margin: 0;
+        overflow: hidden; /* Prevents page scrolling */
+        background-color: #111827; /* Default dark background */
+      }
+      .font-display { font-family: 'Press Start 2P', cursive; }
+      @keyframes fade-in { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+      .animate-fade-in { animation: fade-in 0.5s ease-out forwards; }
+      @keyframes pulse-red { 0%, 100% { text-shadow: 0 0 5px #f00, 0 0 15px #f00, 0 0 25px #f00; color: #ff4757;} 50% { text-shadow: 0 0 10px #f00, 0 0 20px #f00, 0 0 40px #f00; color: #ff8a8a; } }
+      .animate-pulse-red { animation: pulse-red 1.5s infinite; }
+      @keyframes pulse-blue { 0%, 100% { text-shadow: 0 0 8px #47a7ff, 0 0 18px #47a7ff, 0 0 30px #47a7ff; color: #8acaff;} 50% { text-shadow: 0 0 12px #00f, 0 0 25px #00f, 0 0 50px #00f; color: #aadeff; } }
+      .animate-pulse-blue { animation: pulse-blue 1.5s infinite; }
+      .text-shadow-neon { text-shadow: 0 0 5px #fff, 0 0 10px #fff, 0 0 15px #00a8ff, 0 0 20px #00a8ff; }
+      .btn-3d {
+        background: #5E5DF0; border-radius: 12px; box-shadow: #5E5DF0 0 10px 20px -10px; color: #FFFFFF;
+        padding: 12px 24px; transition: all 250ms; will-change: transform;
+        border: none; user-select: none; touch-action: manipulation; cursor: pointer;
+      }
+      .btn-3d:hover { transform: translateY(-3px); box-shadow: #5E5DF0 0 15px 30px -10px; }
+      .btn-3d:active { transform: translateY(2px); }
+      .btn-3d:disabled { background: #555; box-shadow: none; transform: none; cursor: not-allowed; }
+      .btn-challenge { background: #16a085; box-shadow: #16a085 0 8px 15px -8px; }
+      .btn-challenge:hover { background: #1abc9c; box-shadow: #1abc9c 0 12px 25px -8px; }
+      .btn-back { background: #f39c12; box-shadow: #f39c12 0 8px 15px -8px; }
+      .btn-back:hover { background: #f1c40f; box-shadow: #f1c40f 0 12px 25px -8px; }
+      .lang-btn { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,0.2); }
+      .lang-btn.active { background: #5E5DF0; border-color: #5E5DF0; }
+    </style>
+</head>
+<body>
+    <!-- The container where the React app will be rendered -->
+    <div id="root"></div>
+
+    <!-- Necessary JavaScript libraries -->
+    <!-- React & ReactDOM -->
+    <script src="https://unpkg.com/react@17/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@17/umd/react-dom.production.min.js"></script>
+    <!-- Babel to transpile JSX in the browser -->
+    <script src="https://unpkg.com/babel-standalone@6/babel.min.js"></script>
+    <!-- Tone.js for audio -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+    <!-- Three.js and its add-ons -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+    <!-- Shader dependencies for post-processing effects -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/FXAAShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/environments/RoomEnvironment.js"></script>
+
+    <!-- Your React/Three.js game code -->
+    <script type="text/babel">
+// We use the global variables created by the scripts above
+const { useRef, useEffect, useState, useCallback } = React;
+
+/* === SVG ICONS === */
+const Icon = {
+  ChevronLeft: (p) => (<svg xmlns="http://www.w3.org/2000/svg" width={p.size} height={p.size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={p.strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={p.className}><path d="m15 18-6-6 6-6" /></svg>),
+  ChevronRight: (p) => (<svg xmlns="http://www.w3.org/2000/svg" width={p.size} height={p.size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={p.strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={p.className}><path d="m9 18 6-6-6-6" /></svg>),
+  ArrowUp: (p) => (<svg xmlns="http://www.w3.org/2000/svg" width={p.size} height={p.size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={p.strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={p.className}><path d="M12 19V5M5 12l7-7 7 7" /></svg>),
+  ArrowDown: (p) => (<svg xmlns="http://www.w3.org/2000/svg" width={p.size} height={p.size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={p.strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={p.className}><path d="M12 5v14M19 12l-7 7-7-7" /></svg>),
+  SoundOn: (p) => (<svg xmlns="http://www.w3.org/2000/svg" width={p.size} height={p.size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={p.strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={p.className}><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>),
+  SoundOff: (p) => (<svg xmlns="http://www.w3.org/2000/svg" width={p.size} height={p.size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={p.strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={p.className}><path d="M11 5L6 9H2v6h4l5 5V5zM22 9l-6 6M16 9l6 6"></path></svg>),
+  Heart: (p) => (<svg xmlns="http://www.w3.org/2000/svg" width={p.size} height={p.size} viewBox="0 0 24 24" fill={p.fill} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={p.className}><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>),
+  Shield: (p) => (<svg xmlns="http://www.w3.org/2000/svg" width={p.size} height={p.size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={p.strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={p.className}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>),
+};
+
+/* === TRANSLATIONS === */
+const translations = {
+  fr: {
+    title: "Le Coureur de la Santé",
+    subtitle: "Courez pour votre vie, protégez votre santé !",
+    loading: "Chargement du robot...",
+    toAvoid: "À ÉVITER",
+    toCollect: "À RÉCOLTER",
+    themedChallenges: "DÉFIS THÉMATIQUES",
+    challengePrefix: "Défi:",
+    start: "COMMENCER",
+    score: "SCORE",
+    life: "VIE",
+    speedUp: "ÇA ACCÉLÈRE !",
+    victory: "VICTOIRE !",
+    endOfRace: "FIN DE LA COURSE",
+    preventionScore: "Score de Prévention",
+    gameOverMessageDefault: "Excellent travail ! Votre prévention vous a mené loin. Une bonne assurance est le meilleur bonus pour la course de la vie.",
+    replay: "REJOUER",
+    finalVictoryTitle: "VICTOIRE SUR L'IMPRÉVU !",
+    finalVictorySubtitle: "Grâce à une bonne assurance, vous avez transformé les risques en sécurité. Vous êtes prêt pour l'avenir !",
+    back: "Retour"
+  },
+  en: {
+    title: "The Health Runner",
+    subtitle: "Run for your life, protect your health!",
+    loading: "Loading robot...",
+    toAvoid: "TO AVOID",
+    toCollect: "TO COLLECT",
+    themedChallenges: "THEMED CHALLENGES",
+    challengePrefix: "Challenge:",
+    start: "START",
+    score: "SCORE",
+    life: "LIFE",
+    speedUp: "SPEED UP!",
+    victory: "VICTORY!",
+    endOfRace: "END OF THE RACE",
+    preventionScore: "Prevention Score",
+    gameOverMessageDefault: "Great job! Your prevention efforts took you far. Good insurance is the best bonus for the race of life.",
+    replay: "REPLAY",
+    finalVictoryTitle: "VICTORY OVER THE UNEXPECTED!",
+    finalVictorySubtitle: "Thanks to good insurance, you turned risks into security. You are ready for the future!",
+    back: "Back"
+  },
+  es: {
+    title: "El Corredor de la Salud",
+    subtitle: "¡Corre por tu vida, protege tu salud!",
+    loading: "Cargando robot...",
+    toAvoid: "A EVITAR",
+    toCollect: "A RECOGER",
+    themedChallenges: "DESAFÍOS TEMÁTICOS",
+    challengePrefix: "Desafío:",
+    start: "EMPEZAR",
+    score: "PUNTOS",
+    life: "VIDA",
+    speedUp: "¡ACELERANDO!",
+    victory: "¡VICTORIA!",
+    endOfRace: "FIN DE LA CARRERA",
+    preventionScore: "Puntuación de Prevención",
+    gameOverMessageDefault: "¡Excelente trabajo! Tu prevención te ha llevado lejos. Un buen seguro es el mejor bono para la carrera de la vie.",
+    replay: "REPETIR",
+    finalVictoryTitle: "¡VICTORIA SOBRE LO INESPERADO!",
+    finalVictorySubtitle: "Gracias a un buen seguro, convertiste los riesgos en seguridad. ¡Estás listo para el futuro!",
+    back: "Volver"
+  },
+};
+
+/* === AUDIO MANAGER === */
+const soundManager = {
+  isInitialized: false,
+  isMuted: false,
+  synths: {},
+  music: null,
+  async init() {
+    if (this.isInitialized) return;
+    await Tone.start();
+    this.synths.jump = new Tone.Synth({ oscillator: { type: "triangle" }, envelope: { attack: 0.01, decay: 0.1, sustain: 0.2, release: 0.2 } }).toDestination();
+    this.synths.slide = new Tone.Synth({ oscillator: { type: "sawtooth" }, envelope: { attack: 0.01, decay: 0.2, sustain: 0.1, release: 0.2 } }).toDestination();
+    this.synths.hit = new Tone.NoiseSynth({ noise: { type: 'brown' }, envelope: { attack: 0.01, decay: 0.3, sustain: 0, release: 0.2 } }).toDestination();
+    this.synths.collect = new Tone.PolySynth(Tone.Synth, { oscillator: { type: "sine" }, envelope: { attack: 0.01, decay: 0.2, sustain: 0.3, release: 0.5 } }).toDestination();
+    this.synths.gameOver = new Tone.Synth({ oscillator: { type: "square" }, envelope: { attack: 0.1, decay: 0.5, sustain: 0.2, release: 1 } }).toDestination();
+    this.synths.levelUp = new Tone.Synth({ oscillator: { type: "fmsquare", modulationType: "sawtooth", modulationIndex: 3 }, envelope: { attack: 0.2, decay: 0.8, sustain: 0.5, release: 1 } }).toDestination();
+    this.synths.victory = new Tone.Synth({ oscillator: { type: "sine" }, envelope: { attack: 0.5, decay: 1.5, sustain: 0.5, release: 2 } }).toDestination();
+
+    this.music = {
+      normal: new Tone.Loop(time => {
+        const synth = new Tone.FMSynth().toDestination();
+        const notes = ["C3", "E3", "G3", "A3", "G3", "E3"];
+        synth.triggerAttackRelease(notes[Math.floor(Math.random() * notes.length)], "8n", time);
+      }, "8n"),
+    };
+    Tone.Transport.bpm.value = 140;
+    this.isInitialized = true;
+  },
+  toggleMute() {
+    this.isMuted = !this.isMuted;
+    Tone.getDestination().mute = this.isMuted;
+    if (!this.isMuted && Tone.Transport.state !== 'started') {
+      Tone.Transport.start();
+      if (this.music.normal) this.music.normal.start(0);
+    } else if (this.isMuted) {
+      Tone.Transport.pause();
+    }
+  },
+  startMusic() {
+    if (!this.isInitialized || this.isMuted) return;
+    if (this.music.normal) this.music.normal.stop();
+    if (Tone.Transport.state !== 'started') Tone.Transport.start();
+    if (this.music.normal) this.music.normal.start(0);
+  },
+  play(sound) {
+    if (!this.isInitialized || this.isMuted) return;
+    if (this.synths[sound]) {
+        if (sound === 'jump') this.synths.jump.triggerAttackRelease("C5", "8n");
+        else if (sound === 'slide') this.synths.slide.triggerAttackRelease("C3", "8n");
+        else if (sound === 'hit') this.synths.hit.triggerAttackRelease("0.2");
+        else if (sound === 'collect') this.synths.collect.triggerAttackRelease(["C5", "E5", "G5"], "16n");
+        else if (sound === 'gameOver') this.synths.gameOver.triggerAttackRelease("C3", "2n");
+        else if (sound === 'levelUp') this.synths.levelUp.triggerAttackRelease("C4", "1n");
+        else if (sound === 'victory') this.synths.victory.triggerAttackRelease("C5", "1");
+    }
+  }
+};
+
+/* === VICTORY SCREEN COMPONENT === */
+const VictoryScreen = ({ t, returnToMenu }) => {
+  const mountRef = useRef(null);
+  const raf = useRef(null);
+  const [showVictoryText, setShowVictoryText] = useState(false);
+  const mixerRef = useRef(null);
+
+  useEffect(() => {
+    const mount = mountRef.current;
+    if (!mount) return;
+
+    const clock = new THREE.Clock();
+    const scene = new THREE.Scene();
+    const skyColor = new THREE.Color(0x87CEEB);
+    scene.background = skyColor;
+    scene.fog = new THREE.Fog(skyColor, 35, 120);
+
+    const camera = new THREE.PerspectiveCamera(55, mount.clientWidth / mount.clientHeight, 0.1, 500);
+    camera.position.set(0, 8, 25);
+    camera.lookAt(0, 5, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(mount.clientWidth, mount.clientHeight);
+    renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
+    renderer.outputColorSpace = THREE.sRGBEncoding;
+    renderer.shadowMap.enabled = true;
+    mount.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.2);
+    sun.position.set(-40, 30, 20);
+    sun.castShadow = true;
+    sun.shadow.mapSize.width = 1024;
+    sun.shadow.mapSize.height = 1024;
+    sun.shadow.camera.near = 1;
+    sun.shadow.camera.far = 150;
+    sun.shadow.camera.left = -70;
+    sun.shadow.camera.right = 70;
+    sun.shadow.camera.top = 70;
+    sun.shadow.camera.bottom = -70;
+    scene.add(sun);
+
+    function createCloudUnit() {
+        const group = new THREE.Group();
+        const cloudMat = new THREE.MeshStandardMaterial({
+            color: 0xf0f0f5,
+            transparent: true,
+            opacity: 0.8,
+            fog: true,
+            emissive: 0x555555,
+            roughness: 0.9,
+        });
+        const sphereCount = 5 + Math.floor(Math.random() * 5);
+        for (let j = 0; j < sphereCount; j++) {
+            const sphere = new THREE.Mesh(
+                new THREE.SphereGeometry(Math.random() * 4 + 3, 16, 16),
+                cloudMat
+            );
+            sphere.position.set(
+                (Math.random() - 0.5) * 12,
+                (Math.random() - 0.5) * 4,
+                (Math.random() - 0.5) * 10
+            );
+            sphere.castShadow = true;
+            sphere.receiveShadow = true;
+            group.add(sphere);
+        }
+        return group;
+    }
+
+    function createCloudFloor() {
+        const cloudGroup = new THREE.Group();
+        for(let i = 0; i < 50; i++) {
+            const cloudUnit = createCloudUnit();
+            const radius = 10 + Math.random() * 50;
+            const angle = Math.random() * Math.PI * 2;
+
+            cloudUnit.position.set(
+                Math.cos(angle) * radius,
+                -8 + Math.random() * 4,
+                -45 + Math.sin(angle) * radius
+            );
+            cloudUnit.rotation.y = Math.random() * Math.PI;
+            cloudGroup.add(cloudUnit);
+        }
+        return cloudGroup;
+    }
+
+    const cloudFloor = createCloudFloor();
+    scene.add(cloudFloor);
+
+    function createCentralBank() {
+        const bankGroup = new THREE.Group();
+
+        const marbleMaterial = new THREE.MeshStandardMaterial({
+            color: 0xeae6d7,
+            roughness: 0.3,
+            metalness: 0.1
+        });
+
+        const goldMaterial = new THREE.MeshStandardMaterial({
+            color: 0xffd700,
+            roughness: 0.2,
+            metalness: 0.8,
+            emissive: 0xccab00,
+            emissiveIntensity: 0.4
+        });
+
+        const base = new THREE.Mesh(new THREE.BoxGeometry(30, 2, 20), marbleMaterial);
+        base.position.y = 1;
+        bankGroup.add(base);
+
+        const mainBuilding = new THREE.Mesh(new THREE.BoxGeometry(26, 15, 16), marbleMaterial);
+        mainBuilding.position.y = 2 + 7.5;
+        bankGroup.add(mainBuilding);
+
+        const portico = new THREE.Group();
+        const columnPositions = [-7.5, -2.5, 2.5, 7.5];
+        columnPositions.forEach(x => {
+            const column = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 12, 32), marbleMaterial);
+            column.position.set(x, 6, 9);
+            portico.add(column);
+        });
+
+        const architrave = new THREE.Mesh(new THREE.BoxGeometry(20, 1.5, 3), marbleMaterial);
+        architrave.position.set(0, 12.75, 9);
+        portico.add(architrave);
+
+        const pedimentShape = new THREE.Shape();
+        pedimentShape.moveTo(-10.5, 0);
+        pedimentShape.lineTo(10.5, 0);
+        pedimentShape.lineTo(0, 4);
+        pedimentShape.lineTo(-10.5, 0);
+        const pedimentGeom = new THREE.ExtrudeGeometry(pedimentShape, { depth: 2.8, bevelEnabled: false });
+        const pediment = new THREE.Mesh(pedimentGeom, marbleMaterial);
+        pediment.position.set(0, 13.5, 7.6);
+        portico.add(pediment);
+
+        bankGroup.add(portico);
+
+        const domeGroup = new THREE.Group();
+        const drum = new THREE.Mesh(new THREE.CylinderGeometry(8, 8, 4, 64), marbleMaterial);
+        domeGroup.add(drum);
+
+        const domeGeo = new THREE.SphereGeometry(8, 64, 32, 0, Math.PI * 2, 0, Math.PI / 2);
+        const dome = new THREE.Mesh(domeGeo, goldMaterial);
+        dome.position.y = 2;
+        domeGroup.add(dome);
+
+        const lanternBase = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1.5, 16), marbleMaterial);
+        lanternBase.position.y = 9.5;
+        domeGroup.add(lanternBase);
+        const lanternTop = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 16), goldMaterial);
+        lanternTop.position.y = 10.5;
+        domeGroup.add(lanternTop);
+
+        domeGroup.position.y = 17;
+        bankGroup.add(domeGroup);
+
+        function makeLogoSprite() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024; canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.font = 'bold 150px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#FFFFFF';
+            ctx.shadowColor = '#d4af37';
+            ctx.shadowBlur = 30;
+            ctx.fillText('Scotiabank', canvas.width / 2, canvas.height / 2);
+            ctx.shadowBlur = 15;
+            ctx.fillText('Scotiabank', canvas.width / 2, canvas.height / 2);
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.colorSpace = THREE.sRGBEncoding;
+            const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, blending: THREE.AdditiveBlending, depthTest: false });
+            const sprite = new THREE.Sprite(mat);
+            sprite.scale.set(18, 4.5, 1);
+            sprite.position.set(0, 9, 8.5);
+            return sprite;
+        }
+        bankGroup.add(makeLogoSprite());
+
+        bankGroup.traverse(node => { if(node.isMesh) { node.castShadow = true; node.receiveShadow = true; } });
+        return bankGroup;
+    }
+
+    const bank = createCentralBank();
+    bank.position.z = -55;
+    bank.position.y = -8;
+    scene.add(bank);
+
+    const stairs = new THREE.Group();
+    const stairMat = new THREE.MeshStandardMaterial({ color: 0xd1b497, roughness: 0.6 });
+    const stepCount = 40;
+    const stepWidth = 12;
+    for (let i = 0; i < stepCount; i++) {
+        const step = new THREE.Mesh(new THREE.BoxGeometry(stepWidth, 0.2, 1), stairMat);
+        step.position.y = i * 0.4;
+        step.position.z = i * -0.8;
+        step.castShadow = true;
+        step.receiveShadow = true;
+        stairs.add(step);
+    }
+    stairs.position.set(0, -8, 18);
+    scene.add(stairs);
+
+    const floatingClouds = [];
+    for (let i = 0; i < 8; i++) {
+        const cloud = createCloudUnit();
+        const side = i % 2 === 0 ? 1 : -1;
+        cloud.position.set(
+            side * (25 + Math.random() * 20),
+            5 + Math.random() * 15,
+            -30 - Math.random() * 50
+        );
+        cloud.scale.setScalar(1 + Math.random() * 0.5);
+        scene.add(cloud);
+        floatingClouds.push({mesh: cloud, speed: (Math.random() - 0.5) * 0.02});
+    }
+
+
+    let runner;
+    let actions = {};
+    const loader = new THREE.GLTFLoader();
+    loader.load('https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/RobotExpressive/RobotExpressive.glb', (gltf) => {
+        runner = gltf.scene;
+        runner.scale.setScalar(0.6);
+        runner.position.set(0, -8, 18);
+        runner.rotation.y = Math.PI; // MODIFICATION : Le robot pivote pour faire face aux escaliers
+        runner.traverse(node => { if(node.isMesh) { node.castShadow = true; node.receiveShadow = true; } });
+        scene.add(runner);
+
+        mixerRef.current = new THREE.AnimationMixer(runner);
+        const runClip = THREE.AnimationClip.findByName(gltf.animations, 'Running');
+        const idleClip = THREE.AnimationClip.findByName(gltf.animations, 'Idle');
+
+        if (runClip) {
+            actions.run = mixerRef.current.clipAction(runClip);
+            actions.run.play();
+        }
+        if (idleClip) {
+            actions.idle = mixerRef.current.clipAction(idleClip);
+        }
+    });
+
+    const composer = new THREE.EffectComposer(renderer);
+    composer.addPass(new THREE.RenderPass(scene, camera));
+    const bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(mount.clientWidth, mount.clientHeight), 0.2, 0.8, 0.3);
+    composer.addPass(bloomPass);
+
+    let startTime = performance.now();
+    let animationPhase = 'running';
+
+    const animate = (now) => {
+      const delta = clock.getDelta();
+      if(mixerRef.current) mixerRef.current.update(delta);
+
+      floatingClouds.forEach(c => {
+        c.mesh.position.x += c.speed;
+        if (Math.abs(c.mesh.position.x) > 60) {
+            c.speed *= -1;
+        }
+      });
+
+      if (runner) {
+          const elapsed = now - startTime;
+          if (animationPhase === 'running') {
+              const progress = Math.min(elapsed / 6000, 1);
+              const startPos = new THREE.Vector3(0, -8, 18);
+              const endPos = new THREE.Vector3(0, -8 + stepCount * 0.4, 18 + stepCount * -0.8);
+              runner.position.lerpVectors(startPos, endPos, progress);
+
+              camera.position.x = runner.position.x;
+              camera.position.y = runner.position.y + 4.5;
+              camera.position.z = runner.position.z + 8.5;
+              camera.lookAt(runner.position.x, runner.position.y + 1.5, runner.position.z);
+
+              if (progress >= 1) {
+                  animationPhase = 'finished';
+                  startTime = now;
+                  if (actions.run && actions.idle) {
+                      actions.run.fadeOut(0.5);
+                      actions.idle.reset().fadeIn(0.5).play();
+                  } else if (mixerRef.current) {
+                      mixerRef.current.stopAllAction();
+                  }
+              }
+          } else if (animationPhase === 'finished') {
+              camera.lookAt(runner.position.x, runner.position.y + 1.5, runner.position.z);
+              if (elapsed > 1500 && !showVictoryText) {
+                setShowVictoryText(true);
+              }
+          }
+      }
+
+      composer.render();
+      raf.current = requestAnimationFrame(animate);
+    };
+    raf.current = requestAnimationFrame(animate);
+
+    const onResize = () => {
+      camera.aspect = mount.clientWidth / mount.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(mount.clientWidth, mount.clientHeight);
+      composer.setSize(mount.clientWidth, mount.clientHeight);
+    };
+    window.addEventListener('resize', onResize);
+
+    return () => {
+      window.removeEventListener('resize', onResize);
+      cancelAnimationFrame(raf.current);
+      if (mount && renderer.domElement) mount.removeChild(renderer.domElement);
+      scene.traverse(o => {
+        if (o.isMesh) {
+          if (o.geometry && typeof o.geometry.dispose === 'function') o.geometry.dispose();
+          const mat = o.material;
+          if (Array.isArray(mat)) {
+              mat.forEach(m => {
+                  if (m.map && typeof m.map.dispose === 'function') m.map.dispose();
+                  if (m && typeof m.dispose === 'function') m.dispose();
+              });
+          } else {
+              if (mat && mat.map && typeof mat.map.dispose === 'function') mat.map.dispose();
+              if (mat && typeof mat.dispose === 'function') mat.dispose();
+          }
+        }
+      });
+      renderer.dispose();
+    };
+  }, [t, showVictoryText]);
+
+  return (
+    <React.Fragment>
+      <div ref={mountRef} className="absolute inset-0 w-full h-full" />
+      {showVictoryText && (
+        <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center z-20 text-white text-center p-4">
+            <div className="animate-fade-in">
+                <h2 className="text-4xl md:text-5xl font-extrabold mb-4 text-shadow-neon animate-pulse-blue">{t('finalVictoryTitle')}</h2>
+                <p className="text-lg md:text-xl mb-8">{t('finalVictorySubtitle')}</p>
+                <button onClick={returnToMenu} className="btn-3d text-lg">
+                    {t('replay')}
+                </button>
+            </div>
+        </div>
+      )}
+    </React.Fragment>
+  );
+};
+
+
+/* === BUILDING TEXTURE HELPER === */
+function createBuildingTexture() {
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+
+    canvas.width = 128;
+    canvas.height = 512;
+
+    const baseColor = `rgb(${30 + Math.random() * 25}, ${35 + Math.random() * 25}, ${40 + Math.random() * 25})`;
+    context.fillStyle = baseColor;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+
+    const windowWidth = 10;
+    const windowHeight = 15;
+    const xSpacing = 15;
+    const ySpacing = 25;
+
+    const numCols = Math.floor((canvas.width - xSpacing) / (windowWidth + xSpacing));
+    const numRows = Math.floor((canvas.height - ySpacing) / (windowHeight + ySpacing));
+
+    for (let row = 0; row < numRows; row++) {
+        for (let col = 0; col < numCols; col++) {
+            if (Math.random() > 0.4) {
+                context.fillStyle = `rgba(255, 223, 186, ${0.5 + Math.random() * 0.5})`;
+                const x = xSpacing + col * (windowWidth + xSpacing);
+                const y = ySpacing + row * (windowHeight + ySpacing);
+                context.fillRect(x, y, windowWidth, windowHeight);
+            }
+        }
+    }
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.colorSpace = THREE.sRGBEncoding;
+    return texture;
+}
+
+/* === ROAD TEXTURE HELPER === */
+function createRoadTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 256;
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#333338';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.fillStyle = 'rgba(255, 255, 255, 0.3)';
+    context.fillRect(canvas.width / 2 - 2, 0, 4, canvas.height); // Center line
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(1, 100);
+    texture.colorSpace = THREE.sRGBEncoding;
+    return texture;
+}
+
+
+const cityTextures = Array.from({ length: 5 }, () => createBuildingTexture());
+const cachedMaterials = {
+  city: cityTextures.map(texture => new THREE.MeshStandardMaterial({ map: texture, roughness: 0.85, metalness: 0.1, emissive: 0x222222 })),
+  houseWall: Array.from({ length: 5 }, () => new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(Math.random() * 0.1 + 0.05, 0.5, 0.8), roughness: 0.9 })),
+  houseRoof: Array.from({ length: 5 }, () => new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(0, 0.3, 0.3 + Math.random() * 0.2), roughness: 0.8 })),
+  modern: Array.from({ length: 5 }, () => new THREE.MeshStandardMaterial({ color: 0xe0e5ec, roughness: 0.4, metalness: 0.2 })),
+  streetlightPole: new THREE.MeshStandardMaterial({color: 0x555555, roughness: 0.5}),
+  streetlightLight: new THREE.MeshStandardMaterial({color: 0xffffaa, emissive: 0xffffaa, emissiveIntensity: 2}),
+  treeTrunk: new THREE.MeshStandardMaterial({color: 0x8B4513, roughness: 0.9}),
+  treeLeaves: new THREE.MeshStandardMaterial({color: 0x228B22, roughness: 0.8}),
+};
+
+
+/* === MAIN GAME COMPONENT === */
+const App = () => {
+  // === REFS ===
+  const gltfLoaderRef = useRef(new THREE.GLTFLoader());
+  const mountRef = useRef(null);
+  const sceneRef = useRef(null);
+  const cameraRef = useRef(null);
+  const rendererRef = useRef(null);
+  const composerRef = useRef(null);
+  const runnerRef = useRef(null);
+  const runnerPosRef = useRef(new THREE.Vector3(0, 0, 0));
+  const obstaclesRef = useRef([]);
+  const bonusesRef = useRef([]);
+  const cityRef = useRef([]);
+  const particlesRef = useRef([]);
+  const activeBonusMeshRef = useRef(null);
+  const animationFrameId = useRef(null);
+  const mixerRef = useRef(null);
+  const runActionRef = useRef(null);
+  const winTimeoutRef = useRef(null);
+  const sunRef = useRef(null);
+  const materialsRef = useRef(cachedMaterials);
+
+  // === GAME STATE ===
+  const [gameState, setGameState] = useState('menu'); // 'menu', 'challengeInfo', 'playing', 'gameOver', 'won'
+  const [isModelLoaded, setIsModelLoaded] = useState(false);
+  const [gameMode, setGameMode] = useState('normal');
+  const [selectedChallenge, setSelectedChallenge] = useState(null);
+  const [isSoundOn, setIsSoundOn] = useState(false);
+  const [showSpeedUpWarning, setShowSpeedUpWarning] = useState(false);
+  const [showWinNotification, setShowWinNotification] = useState(false);
+
+  // === LANGUAGE ===
+  const [language, setLanguage] = useState('fr');
+  const t = useCallback((key) => translations[language][key] || key, [language]);
+
+  // === UI / STATE ===
+  const [score, setScore] = useState(0);
+  const scoreRef = useRef(0);
+  const hasWonRef = useRef(false);
+  const [health, setHealth] = useState(3);
+  const maxHealth = 3;
+  const [activeBonus, setActiveBonus] = useState(null);
+  const [bonusDuration, setBonusDuration] = useState(0);
+  const [lastHitObstacle, setLastHitObstacle] = useState("");
+
+  // === PLAYER ===
+  const [runnerLane, setRunnerLane] = useState(0);
+  const [isJumping, setIsJumping] = useState(false);
+  const [isSliding, setIsSliding] = useState(false);
+  const jumpStartTime = useRef(0);
+  const slideStartTime = useRef(0);
+
+  // === DIFFICULTY SETTINGS ===
+  const difficultySettings = {
+    'Santé': {
+      initialSpeed: 0.09,
+      speedIncreaseRate: 0.000025,
+      obstacleInterval: 1300,
+      bonusInterval: 6000,
+    },
+    'Accidents Domestiques': {
+      initialSpeed: 0.1,
+      speedIncreaseRate: 0.00003,
+      obstacleInterval: 1100,
+      bonusInterval: 7000,
+    },
+    'Accidents de la Vie': {
+      initialSpeed: 0.12,
+      speedIncreaseRate: 0.000035,
+      obstacleInterval: 950,
+      bonusInterval: 8000,
+    }
+  };
+
+  // === PARAMETERS ===
+  const runnerSpeedRef = useRef(difficultySettings['Santé'].initialSpeed);
+  const speedIncreaseRateRef = useRef(difficultySettings['Santé'].speedIncreaseRate);
+  const obstacleSpawnIntervalRef = useRef(difficultySettings['Santé'].obstacleInterval);
+  const bonusSpawnIntervalRef = useRef(difficultySettings['Santé'].bonusInterval);
+  const maxRunnerSpeed = 1.8;
+  const scenerySpawnInterval = 150;
+  const laneWidth = 2.8;
+  const jumpHeight = 2.8;
+  const jumpDuration = 550;
+  const slideDuration = 550;
+  const runnerBaseY = 0;
+  const speedBoostScore = 1000;
+  const winScore = 2000;
+
+  // === BONUS EFFECTS ===
+  const invincibilityActiveRef = useRef(false);
+  const speedBoostActiveRef = useRef(false);
+  const slowMoActiveRef = useRef(false);
+  const gameTimeScaleRef = useRef(1);
+  const activeBonusColor = useRef(new THREE.Color());
+  const bonusEffectDurations = {
+    'speed_boost': 5000,
+    'invincibility': 5000,
+    'long_invincibility': 10000,
+    'slow_mo': 5000,
+  };
+
+  // === SCENE REFS ===
+  const roadMatRef = useRef(null);
+  const lastSpawnTime = useRef(0);
+  const lastBonusSpawnTime = useRef(0);
+  const lastScenerySpawnTime = useRef(0);
+  const lastFrameTime = useRef(performance.now());
+  const cameraShake = useRef({ time: 0, intensity: 0 });
+  const speedBoostAppliedRef = useRef(false);
+
+  // === GAME DATA ===
+  const obstaclesData = [
+    // Santé
+    { type: "Cigarette", risque: "Santé", emoji: '🚬', color: 0xaaaaaa, isHigh: false, isLow: false, message: "Le tabagisme est un risque majeur.", geometryCreator: () => { const g = new THREE.Group(); const f = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.2, 8), new THREE.MeshStandardMaterial({color: 0xdaa520})); f.position.y = -0.5; g.add(f); const c = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.8, 8), new THREE.MeshStandardMaterial({color: 0xffffff})); c.position.y = 0.1; g.add(c); g.rotation.z = Math.PI / 2; g.position.y = 0.2; return g; }},
+    { type: "Fast-Food", risque: "Santé", emoji: '🍔', color: 0xcd853f, isHigh: false, isLow: false, message: "Une mauvaise alimentation a des conséquences.", geometryCreator: () => { const g = new THREE.Group(); const b1 = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.2, 16), new THREE.MeshStandardMaterial({color: 0xcd853f})); b1.position.y = 0.4; g.add(b1); const p = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.15, 16), new THREE.MeshStandardMaterial({color: 0x8b4513})); p.position.y = 0.25; g.add(p); const c = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.05, 0.9), new THREE.MeshStandardMaterial({color: 0xffd700})); c.position.y = 0.15; g.add(c); const b2 = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.2, 16), new THREE.MeshStandardMaterial({color: 0xcd853f})); g.add(b2); g.position.y = 0.5; return g; }},
+    { type: "Virus", risque: "Santé", emoji: '🦠', color: 0x90ee90, isHigh: false, isLow: false, message: "Contre les infections, une bonne couverture est nécessaire.", geometryCreator: () => { const g = new THREE.Group(); const core = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 16), new THREE.MeshStandardMaterial({color: 0x90ee90, transparent: true, opacity: 0.8})); g.add(core); for(let i=0; i<8; i++){ const spike = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.3, 8), new THREE.MeshStandardMaterial({color: 0x3cb371})); spike.position.setFromSphericalCoords(0.6, Math.random() * Math.PI, Math.random() * 2 * Math.PI); spike.lookAt(0,0,0); g.add(spike); } g.position.y = 1; return g; }},
+
+    // Accidents Domestiques
+    { type: "Electrocution", risque: "Accidents Domestiques", emoji: '⚡', color: 0xffff00, isHigh: true, isLow: false, message: "Attention aux installations électriques défectueuses !", geometryCreator: () => { const shape = new THREE.Shape(); shape.moveTo(0, 0); shape.lineTo(-0.2, 0.5); shape.lineTo(0.1, 0.5); shape.lineTo(-0.1, 1); shape.lineTo(0.3, 0.4); shape.lineTo(0, 0.4); shape.lineTo(0.2, 0); shape.lineTo(0, 0); const extrudeSettings = { depth: 0.2, bevelEnabled: false }; const g = new THREE.ExtrudeGeometry(shape, extrudeSettings); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({color: 0xffff00, emissive: 0xffff00, emissiveIntensity: 0.5})); m.position.set(-0.15, 0.5, -0.1); return m; }},
+    { type: "Brûlure", risque: "Accidents Domestiques", emoji: '🔥', color: 0xff4500, isHigh: false, isLow: false, message: "Un accident domestique est vite arrivé.", geometryCreator: () => { const flameShape = new THREE.Shape(); flameShape.moveTo(0, 0); flameShape.bezierCurveTo(0.5, 0.2, 0.3, 0.6, 0.5, 1); flameShape.bezierCurveTo(0.3, 1.2, -0.3, 1.2, -0.5, 1); flameShape.bezierCurveTo(-0.3, 0.6, -0.5, 0.2, 0, 0); const extrudeSettings = { depth: 0.2, bevelEnabled: false }; const geometry = new THREE.ExtrudeGeometry(flameShape, extrudeSettings); const material = new THREE.MeshStandardMaterial({ color: 0xff4500, emissive: 0xdd2200, emissiveIntensity: 0.7 }); const mesh = new THREE.Mesh(geometry, material); mesh.position.set(-0.25, 0, -0.1); return mesh; }},
+    { type: "Chute", risque: "Accidents Domestiques", emoji: '🍌', color: 0xffff00, isHigh: false, isLow: true, message: "Une simple chute peut coûter cher.", geometryCreator: () => { const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(-0.5, 0, 0), new THREE.Vector3(0, 0.2, 0), new THREE.Vector3(0.5, 0, 0)]); const g = new THREE.TubeGeometry(curve, 20, 0.1, 8, false); const m = new THREE.MeshStandardMaterial({color: 0xffff00}); const mesh = new THREE.Mesh(g, m); mesh.position.y = 0.1; return mesh; }},
+
+    // Accidents de la Vie
+    { type: "Fracture", risque: "Accidents de la Vie", emoji: '🦴', color: 0xffefd5, isHigh: true, isLow: false, message: "Une fracture est un accident grave.", geometryCreator: () => { const g = new THREE.Group(); const b1 = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 1, 8), new THREE.MeshStandardMaterial({color: 0xffefd5})); b1.rotation.z = -0.2; b1.position.x = -0.4; g.add(b1); const b2 = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 1, 8), new THREE.MeshStandardMaterial({color: 0xffefd5})); b2.rotation.z = 0.2; b2.position.x = 0.4; g.add(b2); g.position.y = 1.5; g.rotation.x = Math.PI / 2; return g; }},
+    { type: "Sol glissant", risque: "Accidents de la Vie", emoji: '💧', color: 0xadd8e6, isHigh: false, isLow: true, message: "Attention où vous mettez les pieds !", geometryCreator: () => { const shape = new THREE.Shape(); shape.moveTo(0, 0.5); shape.absarc(0, 0, 0.5, 0, Math.PI * 2, false); const g = new THREE.ShapeGeometry(shape); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({color: 0xadd8e6, transparent: true, opacity: 0.7})); m.rotation.x = -Math.PI / 2; m.position.y = 0.05; return m; }},
+    { type: "Chien méchant", risque: "Accidents de la Vie", emoji: '🐕', color: 0x8B4513, isHigh: false, isLow: false, message: "Certains animaux peuvent être imprévisibles.", geometryCreator: () => {
+        const dog = new THREE.Group();
+        const bodyMat = new THREE.MeshStandardMaterial({color: 0x8B4513});
+        const body = new THREE.Mesh(new THREE.BoxGeometry(1, 0.5, 0.5), bodyMat);
+        body.position.y = 0.25;
+        dog.add(body);
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), bodyMat);
+        head.position.set(0.6, 0.4, 0);
+        dog.add(head);
+        const legGeo = new THREE.BoxGeometry(0.15, 0.3, 0.15);
+        const leg1 = new THREE.Mesh(legGeo, bodyMat);
+        leg1.position.set(0.4, -0.1, 0.2);
+        dog.add(leg1);
+        const leg2 = leg1.clone();
+        leg2.position.set(0.4, -0.1, -0.2);
+        dog.add(leg2);
+        const leg3 = leg1.clone();
+        leg3.position.set(-0.4, -0.1, 0.2);
+        dog.add(leg3);
+        const leg4 = leg1.clone();
+        leg4.position.set(-0.4, -0.1, -0.2);
+        dog.add(leg4);
+        dog.position.y = 0.5;
+        return dog;
+    }},
+  ];
+
+  const bonusData = [
+    // Santé
+    { type: "Fruit", risque: "Santé", emoji: '🍎', color: 0xff0000, effect: 'heal', geometryCreator: () => { const g = new THREE.SphereGeometry(0.4, 16, 16); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({color: 0xff0000})); const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.2, 8), new THREE.MeshStandardMaterial({color: 0x8b4513})); stem.position.y = 0.4; m.add(stem); return m; }},
+    { type: "Baskets", risque: "Santé", emoji: '👟', color: 0x0000ff, effect: 'speed_boost', geometryCreator: () => { const g = new THREE.Group(); const sole = new THREE.Mesh(new THREE.BoxGeometry(1, 0.2, 0.5), new THREE.MeshStandardMaterial({color: 0xffffff})); g.add(sole); const body = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.5, 0.45), new THREE.MeshStandardMaterial({color: 0x0000ff})); body.position.set(-0.1, 0.35, 0); g.add(body); return g; }},
+    { type: "Vaccin", risque: "Santé", emoji: '💉', color: 0x00ffff, effect: 'long_invincibility', geometryCreator: () => { const g = new THREE.Group(); const n = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.5, 8), new THREE.MeshStandardMaterial({color: 0xbdc3c7})); n.position.z = 0.6; g.add(n); const b = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 1, 16), new THREE.MeshStandardMaterial({color: 0x00ffff, transparent: true, opacity: 0.7})); g.add(b); g.rotation.x = Math.PI / 2; g.rotation.y = -Math.PI / 4; return g; }},
+    { type: "Casque", risque: "Santé", emoji: '⛑️', color: 0xffa500, effect: 'protect_fall', geometryCreator: () => { const g = new THREE.SphereGeometry(0.5, 16, 16, 0, Math.PI * 2, 0, Math.PI / 2); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({color: 0xffa500, side: THREE.DoubleSide})); return m; }},
+
+    // Accidents Domestiques
+    { type: "Extincteur", risque: "Accidents Domestiques", emoji: '🧯', color: 0xff0000, effect: 'invincibility', geometryCreator: () => { const g = new THREE.Group(); const body = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.8, 16), new THREE.MeshStandardMaterial({color: 0xff0000})); g.add(body); const nozzle = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.3, 0.1), new THREE.MeshStandardMaterial({color: 0x333333})); nozzle.position.set(0, 0.5, 0); g.add(nozzle); return g; }},
+    { type: "Détecteur de fumée", risque: "Accidents Domestiques", emoji: '💨', color: 0xcccccc, effect: 'slow_mo', geometryCreator: () => new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.15, 32), new THREE.MeshStandardMaterial({color: 0xcccccc}))},
+    { type: "Trousse de secours", risque: "Accidents Domestiques", emoji: '➕', color: 0xffffff, effect: 'heal', geometryCreator: () => { const canvas = document.createElement('canvas'); canvas.width = 64; canvas.height = 64; const ctx = canvas.getContext('2d'); ctx.fillStyle = '#f00'; ctx.fillRect(24, 8, 16, 48); ctx.fillRect(8, 24, 48, 16); const tex = new THREE.CanvasTexture(canvas); const mat = new THREE.MeshStandardMaterial({map: tex}); const baseMat = new THREE.MeshStandardMaterial({color: 0xffffff}); const g = new THREE.BoxGeometry(0.7, 0.7, 0.2); return new THREE.Mesh(g, [baseMat, baseMat, baseMat, baseMat, mat, baseMat]); }},
+
+    // Accidents de la Vie
+    { type: "Contrat d'assurance", risque: "Accidents de la Vie", emoji: '📜', color: 0xf5deb3, effect: 'long_invincibility', geometryCreator: () => new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.8, 16), new THREE.MeshStandardMaterial({color: 0xf5deb3}))},
+    { type: "Épargne", risque: "Accidents de la Vie", emoji: '💰', color: 0xffd700, effect: 'heal', geometryCreator: () => new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.1, 32), new THREE.MeshStandardMaterial({color: 0xffd700, metalness: 0.8, roughness: 0.3}))},
+    { type: "Bonne nuit de sommeil", risque: "Accidents de la Vie", emoji: '💤', color: 0xaaaaff, effect: 'slow_mo', geometryCreator: () => { const shape = new THREE.Shape(); shape.moveTo(0, 0); shape.absarc(-0.3, 0.3, 0.5, Math.PI * 1.5, Math.PI * 0.5, true); shape.absarc(0, 0, 0.3, Math.PI * 0.5, Math.PI * 1.5, false); const g = new THREE.ShapeGeometry(shape); return new THREE.Mesh(g, new THREE.MeshStandardMaterial({color: 0xaaaaff, side: THREE.DoubleSide})); }},
+  ];
+
+
+  const createParticles = useCallback((count, position, color) => {
+    if (!sceneRef.current) return;
+    for (let i = 0; i < count; i++) {
+        const geometry = new THREE.BoxGeometry(0.08, 0.08, 0.08);
+        const material = new THREE.MeshBasicMaterial({ color });
+        const particle = new THREE.Mesh(geometry, material);
+        particle.position.copy(position);
+        particle.velocity = new THREE.Vector3( (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2 + 1, (Math.random() - 0.5) * 2 );
+        particle.lifespan = Math.random() * 0.5 + 0.3;
+        sceneRef.current.add(particle);
+        particlesRef.current.push(particle);
+    }
+  }, []);
+
+  // === SPAWNERS ===
+  const makeShield = () => {
+    const shieldGeo = new THREE.SphereGeometry(0.7, 16, 12);
+    const shieldMat = new THREE.MeshStandardMaterial({
+      color: 0x87ceeb,
+      transparent: true,
+      opacity: 0.3,
+      emissive: 0x87ceeb,
+      emissiveIntensity: 0.5,
+      roughness: 0.2,
+      metalness: 0.1,
+      side: THREE.DoubleSide
+    });
+    const shield = new THREE.Mesh(shieldGeo, shieldMat);
+    return shield;
+  };
+
+  const spawnBonus = useCallback(() => {
+    const scene = sceneRef.current; if (!scene) return;
+    let availableBonuses = bonusData.filter(b => b.risque === gameMode);
+    if (availableBonuses.length === 0) return;
+
+    const lane = Math.floor(Math.random() * 3) - 1;
+    const s = availableBonuses[Math.floor(Math.random() * availableBonuses.length)];
+
+    const group = new THREE.Group();
+    const itemMesh = s.geometryCreator();
+    itemMesh.scale.setScalar(0.6);
+    itemMesh.position.y = 0; // Centered inside the shield
+    group.add(itemMesh);
+
+    const shield = makeShield();
+    group.add(shield);
+    group.position.set(lane * laneWidth, 1.5, 80);
+
+    itemMesh.traverse(child => { if (child.isMesh) child.castShadow = true; });
+    scene.add(group);
+
+    group.userData.anim = (time) => {
+        group.rotation.y = time * 0.0015;
+        group.position.y = 1.5 + Math.sin(time * 0.0025) * 0.3;
+        shield.material.opacity = 0.3 + Math.sin(time * 0.008) * 0.15;
+    };
+
+    bonusesRef.current.push({ mesh: group, ...s });
+  }, [gameMode]);
+
+  const spawnObstacle = useCallback(() => {
+    const scene = sceneRef.current; if (!scene) return;
+    let availableObstacles = obstaclesData.filter(o => o.risque === gameMode);
+    if (availableObstacles.length === 0) return;
+
+    const lane = Math.floor(Math.random() * 3) - 1;
+    const d = availableObstacles[Math.floor(Math.random() * availableObstacles.length)];
+
+    if (d.modelUrl) {
+        gltfLoaderRef.current.load(d.modelUrl, (gltf) => {
+            const mesh = gltf.scene;
+            mesh.scale.setScalar(d.modelScale || 1);
+            mesh.position.set(lane * laneWidth, 0, 80);
+            mesh.traverse(child => {
+                if (child.isMesh) {
+                    child.castShadow = true;
+                    child.receiveShadow = true;
+                }
+            });
+            scene.add(mesh);
+            obstaclesRef.current.push({ mesh, ...d });
+        }, undefined, (error) => {
+            console.error(`Error loading model ${d.modelUrl}:`, error);
+        });
+    }
+    else {
+        let mesh = d.geometryCreator();
+        mesh.position.y = 0.5;
+        mesh.traverse(child => { if (child.isMesh) { child.castShadow = true; child.receiveShadow = true; }});
+        mesh.position.x = lane * laneWidth;
+        mesh.position.z = 80;
+        scene.add(mesh);
+        obstaclesRef.current.push({ mesh, ...d });
+    }
+  }, [gameMode]);
+
+  const createCityBuilding = useCallback(() => {
+    const buildingGroup = new THREE.Group();
+    const width = 4 + Math.random() * 6;
+    const height = 15 + Math.random() * 35;
+    const depth = 4 + Math.random() * 4;
+    const geometry = new THREE.BoxGeometry(width, height, depth);
+
+    const material = materialsRef.current.city[Math.floor(Math.random() * materialsRef.current.city.length)];
+    const mainMesh = new THREE.Mesh(geometry, material);
+    mainMesh.receiveShadow = true;
+    mainMesh.castShadow = true;
+    buildingGroup.add(mainMesh);
+    buildingGroup.userData = { width, height };
+    return buildingGroup;
+  }, []);
+
+  const createSuburbanHouse = useCallback(() => {
+    const houseGroup = new THREE.Group();
+    const width = 5 + Math.random() * 3;
+    const height = 4 + Math.random() * 2;
+    const depth = 6 + Math.random() * 3;
+
+    const wallMaterial = materialsRef.current.houseWall[Math.floor(Math.random() * materialsRef.current.houseWall.length)];
+    const body = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), wallMaterial);
+    houseGroup.add(body);
+
+    const roofMaterial = materialsRef.current.houseRoof[Math.floor(Math.random() * materialsRef.current.houseRoof.length)];
+    const roofGeom = new THREE.BufferGeometry();
+    const vertices = new Float32Array([
+        -width/2, height/2, -depth/2,
+         width/2, height/2, -depth/2,
+         width/2, height/2,  depth/2,
+        -width/2, height/2,  depth/2,
+         0, height/2 + 2, -depth/2,
+         0, height/2 + 2,  depth/2
+    ]);
+    roofGeom.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+    roofGeom.setIndex([ 0, 1, 4,  1, 2, 5,  2, 3, 5,  3, 0, 4, 1, 5, 4,  3, 2, 5 ]);
+    roofGeom.computeVertexNormals();
+    const roof = new THREE.Mesh(roofGeom, roofMaterial);
+    houseGroup.add(roof);
+
+    houseGroup.userData = { width, height: height + 2 };
+    return houseGroup;
+  }, []);
+
+  const createModernBuilding = useCallback(() => {
+    const buildingGroup = new THREE.Group();
+    const width = 6 + Math.random() * 4;
+    const height = 20 + Math.random() * 15;
+    const depth = 6 + Math.random() * 4;
+    const material = materialsRef.current.modern[Math.floor(Math.random() * materialsRef.current.modern.length)];
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
+    buildingGroup.add(mesh);
+    buildingGroup.userData = { width, height };
+    return buildingGroup;
+  }, []);
+
+  const createStreetlight = useCallback(() => {
+    const group = new THREE.Group();
+    const height = 7;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, height, 8), materialsRef.current.streetlightPole);
+    group.add(pole);
+
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.1, 0.1), materialsRef.current.streetlightPole);
+    arm.position.set(0.75, height/2 - 0.2, 0);
+    group.add(arm);
+
+    const redLightMaterial = new THREE.MeshStandardMaterial({
+        color: 0xff0000,
+        emissive: 0xff0000,
+        emissiveIntensity: 2
+    });
+
+    const lightBulb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8), redLightMaterial);
+    lightBulb.position.set(1.4, height/2 - 0.5, 0);
+    group.add(lightBulb);
+
+    const light = new THREE.PointLight(0xff0000, 1, 15);
+    light.position.set(1.4, height/2 - 0.5, 0);
+    light.castShadow = true;
+    group.add(light);
+
+    group.userData = {
+        width: 2,
+        height: height,
+        anim: (time) => {
+            const pulse = (Math.sin(time * 0.005) + 1) / 2; // Varies between 0 and 1
+            light.intensity = 1 + pulse * 1.5;
+            redLightMaterial.emissiveIntensity = 2 + pulse * 2;
+        }
+    };
+    return group;
+  }, []);
+
+  const createTree = useCallback(() => {
+    const group = new THREE.Group();
+    const height = 4 + Math.random() * 4;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, height, 8), materialsRef.current.treeTrunk);
+    group.add(trunk);
+
+    const leaves = new THREE.Mesh(new THREE.SphereGeometry(1.5 + Math.random(), 8, 6), materialsRef.current.treeLeaves);
+    leaves.position.y = height / 2;
+    group.add(leaves);
+
+    group.userData = { width: 3, height: height + 1.5 };
+    return group;
+  }, []);
+
+  const spawnScenery = useCallback(() => {
+    const scene = sceneRef.current; if (!scene || !materialsRef.current) return;
+    const side = Math.random() > 0.5 ? 1 : -1;
+    let scenery;
+    let spawnType = Math.random();
+
+    switch(gameMode) {
+        case 'Santé':
+            scenery = (spawnType > 0.9) ? createTree() : createModernBuilding();
+            break;
+        case 'Accidents Domestiques':
+            if (spawnType > 0.7) scenery = createTree();
+            else if (spawnType > 0.4) scenery = createStreetlight();
+            else scenery = createSuburbanHouse();
+            break;
+        case 'Accidents de la Vie':
+        case 'normal':
+        case 'hardWeek':
+        default:
+            scenery = (spawnType > 0.75) ? createStreetlight() : createCityBuilding();
+            break;
+    }
+
+    const width = scenery.userData.width || 6;
+    const height = scenery.userData.height || 20;
+
+    scenery.position.set(
+        side * (laneWidth * 1.5 + width / 2 + 3 + Math.random() * 5),
+        height / 2,
+        80
+    );
+    scene.add(scenery);
+    cityRef.current.push({ mesh: scenery });
+  }, [gameMode, createCityBuilding, createModernBuilding, createStreetlight, createSuburbanHouse, createTree]);
+
+  // === COLLISIONS & EFFECTS ===
+  const checkCollisions = useCallback((runner) => {
+    if (!runner) return;
+    const runnerBox = new THREE.Box3().setFromObject(runner);
+    runnerBox.min.y += 0.5;
+    runnerBox.max.y -= 0.5;
+    runnerBox.min.x += 0.3;
+    runnerBox.max.x -= 0.3;
+
+    let hitInThisFrame = false;
+
+    const processCollision = (o) => {
+        let isProtectedByBonus = invincibilityActiveRef.current || (activeBonus === 'protect_fall' && o.type === 'Chute') || (activeBonus === 'protect_virus' && o.type === 'Virus');
+
+        let hit = true;
+        if (o.type !== "Trou") {
+            if (o.isLow && isJumping) hit = false;
+            if (o.isHigh && isSliding) hit = false;
+        }
+
+        if (hit) {
+            if (!isProtectedByBonus) {
+                if (!hitInThisFrame) {
+                    soundManager.play('hit');
+                    hitInThisFrame = true;
+                }
+
+                cameraShake.current = { time: 0.4, intensity: 0.08 };
+                setLastHitObstacle(o);
+                setHealth(h => {
+                    const newHealth = h - 1;
+                    if (newHealth <= 0) {
+                        soundManager.play('gameOver');
+                        setGameState('gameOver');
+                    }
+                    return newHealth;
+                });
+            }
+            createParticles(20, o.mesh.position, o.color || 0xff4500);
+            sceneRef.current.remove(o.mesh);
+            return true;
+        }
+        return false;
+    };
+
+    for (let i = obstaclesRef.current.length - 1; i >= 0; i--) {
+        const o = obstaclesRef.current[i];
+        const oBox = new THREE.Box3().setFromObject(o.mesh);
+
+        if (o.type === "Trou") {
+            const shrinkAmountX = 0.4;
+            const shrinkAmountZ = 0.4;
+            oBox.min.x += shrinkAmountX;
+            oBox.max.x -= shrinkAmountX;
+            oBox.min.z += shrinkAmountZ;
+            oBox.max.z -= shrinkAmountZ;
+        }
+
+        if (runnerBox.intersectsBox(oBox)) {
+            if (processCollision(o)) {
+                obstaclesRef.current.splice(i, 1);
+            }
+        }
+    }
+
+    for (let i = bonusesRef.current.length - 1; i >= 0; i--) {
+      const b = bonusesRef.current[i];
+      const bBox = new THREE.Box3().setFromObject(b.mesh);
+      if (runnerBox.intersectsBox(bBox)) {
+        soundManager.play('collect');
+        createParticles(30, b.mesh.position, b.color);
+
+        invincibilityActiveRef.current = false;
+        speedBoostActiveRef.current = false;
+        slowMoActiveRef.current = false;
+        gameTimeScaleRef.current = 1;
+
+        if (b.effect === 'heal') {
+            setHealth(h => Math.min(maxHealth, h + 1));
+        } else {
+            setActiveBonus(b.effect);
+            setBonusDuration(bonusEffectDurations[b.effect]);
+            activeBonusColor.current.set(b.color);
+
+            if(b.effect === 'speed_boost') speedBoostActiveRef.current = true;
+            if(b.effect === 'slow_mo') {
+                slowMoActiveRef.current = true;
+                gameTimeScaleRef.current = 0.5;
+            }
+            if(b.effect === 'invincibility' || b.effect === 'long_invincibility') {
+                invincibilityActiveRef.current = true;
+            }
+        }
+
+        sceneRef.current.remove(b.mesh);
+        bonusesRef.current.splice(i, 1);
+      }
+    }
+
+  }, [isSliding, isJumping, activeBonus, createParticles, gameMode]);
+
+
+  // === ANIMATION LOOP ===
+  const animate = useCallback((time) => {
+    animationFrameId.current = requestAnimationFrame(animate);
+    const delta = (time - lastFrameTime.current);
+    lastFrameTime.current = time;
+
+    if (gameState !== 'playing') {
+        if (composerRef.current) composerRef.current.render();
+        return;
+    }
+
+    const scaledDelta = delta * gameTimeScaleRef.current;
+    if(mixerRef.current) mixerRef.current.update(scaledDelta * 0.001);
+
+    const runner = runnerRef.current;
+    if (runner) {
+      const effectiveSpeed = (speedBoostActiveRef.current ? 1.5 : 1.0) * runnerSpeedRef.current;
+
+      const currentScore = scoreRef.current + effectiveSpeed * scaledDelta * 0.1;
+      scoreRef.current = currentScore;
+      setScore(currentScore);
+
+      if (scoreRef.current >= winScore && gameState === 'playing' && !hasWonRef.current) {
+          hasWonRef.current = true;
+          soundManager.play('victory');
+          setShowWinNotification(true);
+          winTimeoutRef.current = setTimeout(() => {
+              setGameState('won');
+          }, 3000);
+      }
+
+      if (!speedBoostAppliedRef.current && scoreRef.current >= speedBoostScore) {
+          runnerSpeedRef.current *= 1.5;
+          speedBoostAppliedRef.current = true;
+          soundManager.play('levelUp');
+          setShowSpeedUpWarning(true);
+          setTimeout(() => setShowSpeedUpWarning(false), 2500);
+      }
+
+      if (roadMatRef.current && roadMatRef.current.map) roadMatRef.current.map.offset.y -= (effectiveSpeed * scaledDelta) * 0.0035;
+
+      if (isJumping) {
+        const p = (performance.now() - jumpStartTime.current) / jumpDuration;
+        if (p < 1) {
+            runnerPosRef.current.y = runnerBaseY + jumpHeight * Math.sin(p * Math.PI);
+        } else { runnerPosRef.current.y = runnerBaseY; setIsJumping(false); }
+      } else if (isSliding) {
+        const p = (performance.now() - slideStartTime.current) / slideDuration;
+        if (p < 1) {
+            runner.scale.y = 0.4;
+        } else {
+            runner.scale.y = 0.6;
+            setIsSliding(false);
+        }
+      } else {
+        runner.scale.y = 0.6;
+      }
+
+      const targetX = -runnerLane * laneWidth;
+      runnerPosRef.current.x += (targetX - runnerPosRef.current.x) * 0.15;
+      runner.position.copy(runnerPosRef.current);
+
+      if (!speedBoostAppliedRef.current) {
+        runnerSpeedRef.current = Math.min(maxRunnerSpeed, runnerSpeedRef.current + speedIncreaseRateRef.current * scaledDelta);
+      }
+
+      if (time - lastSpawnTime.current > obstacleSpawnIntervalRef.current / gameTimeScaleRef.current) { spawnObstacle(); lastSpawnTime.current = time; }
+      if (time - lastBonusSpawnTime.current > bonusSpawnIntervalRef.current / gameTimeScaleRef.current) { spawnBonus(); lastBonusSpawnTime.current = time; }
+      if (time - lastScenerySpawnTime.current > scenerySpawnInterval / gameTimeScaleRef.current) { spawnScenery(); lastScenerySpawnTime.current = time; }
+
+      const moveSpeed = effectiveSpeed * scaledDelta * 0.08;
+
+      [obstaclesRef, bonusesRef, cityRef].forEach(ref => {
+        ref.current.forEach(o => {
+          o.mesh.position.z -= moveSpeed;
+          if (o.mesh.userData && typeof o.mesh.userData.anim === 'function') {
+            o.mesh.userData.anim(time);
+          }
+        });
+      });
+
+      [obstaclesRef, bonusesRef, cityRef].forEach(ref => {
+        ref.current = ref.current.filter(o => {
+            if (o.mesh && o.mesh.position.z < cameraRef.current.position.z - 15) {
+                sceneRef.current.remove(o.mesh);
+                o.mesh.traverse(child => {
+                    if (child.isMesh) {
+                        if (child.geometry && typeof child.geometry.dispose === 'function') child.geometry.dispose();
+                    }
+                });
+                return false;
+            }
+            return true;
+        });
+      });
+
+      particlesRef.current.forEach(p => {
+          p.position.addScaledVector(p.velocity, scaledDelta * 0.001);
+          p.velocity.y -= 9.8 * scaledDelta * 0.001;
+          p.lifespan -= scaledDelta * 0.001;
+      });
+      particlesRef.current = particlesRef.current.filter(p => { if (p.lifespan <= 0) { sceneRef.current.remove(p); return false; } return true; });
+
+      checkCollisions(runner);
+
+      if (activeBonus && bonusDuration > 0) {
+        setBonusDuration((d) => Math.max(0, d - scaledDelta));
+        activeBonusMeshRef.current.visible = true;
+        activeBonusMeshRef.current.material.color.set(activeBonusColor.current);
+        activeBonusMeshRef.current.material.opacity = 0.2 + Math.sin(time * 0.01) * 0.1;
+        activeBonusMeshRef.current.scale.setScalar(1 + Math.sin(time*0.01)*0.05);
+      } else {
+        activeBonusMeshRef.current.visible = false;
+        if (activeBonus) {
+          setActiveBonus(null);
+          invincibilityActiveRef.current = false;
+          speedBoostActiveRef.current = false;
+          slowMoActiveRef.current = false;
+          gameTimeScaleRef.current = 1;
+        }
+      }
+
+      if (cameraShake.current.time > 0) {
+          cameraShake.current.time -= delta * 0.001;
+          const cam = cameraRef.current;
+          const { intensity } = cameraShake.current;
+          cam.position.x += (Math.random() - 0.5) * intensity;
+          cam.position.y += (Math.random() - 0.5) * intensity;
+      } else {
+          cameraRef.current.position.x = 0;
+          cameraRef.current.position.y = 3.5;
+      }
+    }
+
+    if (composerRef.current) composerRef.current.render();
+  }, [gameState, isJumping, isSliding, runnerLane, activeBonus, bonusDuration, checkCollisions, spawnObstacle, spawnBonus, spawnScenery]);
+
+  // === START/STOP LOOP ===
+  useEffect(() => {
+    if (gameState === 'playing') {
+      lastFrameTime.current = performance.now();
+      animationFrameId.current = requestAnimationFrame(animate);
+    } else {
+      cancelAnimationFrame(animationFrameId.current);
+    }
+    return () => cancelAnimationFrame(animationFrameId.current);
+  }, [gameState, animate]);
+
+  // === INITIALIZATION ===
+  useEffect(() => {
+    const mount = mountRef.current; if (!mount) return;
+
+    materialsRef.current = cachedMaterials;
+
+    const scene = new THREE.Scene();
+    sceneRef.current = scene;
+
+    const camera = new THREE.PerspectiveCamera(70, mount.clientWidth / mount.clientHeight, 0.1, 500);
+    camera.position.set(0, 3.5, -9.5);
+    camera.lookAt(0, 1.2, 20);
+    cameraRef.current = camera;
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    renderer.setSize(mount.clientWidth, mount.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.8;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    mount.appendChild(renderer.domElement);
+    rendererRef.current = renderer;
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new THREE.RoomEnvironment(renderer), 0.04).texture;
+    pmrem.dispose();
+
+    const sun = new THREE.DirectionalLight(0xffffff, 0.8);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.camera.near = 1; sun.shadow.camera.far = 50;
+    sun.shadow.camera.left = -15; sun.shadow.camera.right = 15;
+    sun.shadow.camera.top = 15; sun.shadow.camera.bottom = -15;
+    scene.add(sun);
+    sunRef.current = sun;
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 0.5));
+
+    const groundPlane = new THREE.Mesh(new THREE.PlaneGeometry(500, 400), new THREE.MeshStandardMaterial({ color: 0x1a2533, roughness: 1 }));
+    groundPlane.rotation.x = -Math.PI / 2; groundPlane.position.y = -0.05;
+    scene.add(groundPlane);
+
+    const roadMat = new THREE.MeshStandardMaterial({ color: 0x333338, roughness: 0.9, map: createRoadTexture() });
+    roadMatRef.current = roadMat;
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(laneWidth * 3.2, 400), roadMat);
+    road.rotation.x = -Math.PI / 2; road.receiveShadow = true; scene.add(road);
+
+    const loader = new THREE.GLTFLoader();
+    loader.load(
+        'https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/RobotExpressive/RobotExpressive.glb',
+        (gltf) => {
+            const character = gltf.scene;
+            character.scale.setScalar(0.6);
+            character.position.y = runnerBaseY;
+            character.rotation.y = 0;
+
+            character.traverse((node) => {
+                if (node.isMesh) {
+                    node.castShadow = true;
+                }
+            });
+
+            scene.add(character);
+            runnerRef.current = character;
+            runnerPosRef.current.copy(character.position);
+
+            mixerRef.current = new THREE.AnimationMixer(character);
+            const runClip = THREE.AnimationClip.findByName(gltf.animations, 'Running');
+            if (runClip) {
+                runActionRef.current = mixerRef.current.clipAction(runClip);
+                runActionRef.current.play();
+            }
+
+            const bonusShieldGeo = new THREE.SphereGeometry(1.8, 32, 32);
+            const bonusShieldMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, side: THREE.BackSide });
+            activeBonusMeshRef.current = new THREE.Mesh(bonusShieldGeo, bonusShieldMat);
+            activeBonusMeshRef.current.visible = false;
+            character.add(activeBonusMeshRef.current);
+            activeBonusMeshRef.current.position.y = 1;
+
+            setIsModelLoaded(true);
+        },
+        undefined,
+        (error) => {
+            console.error('An error happened while loading the model:', error);
+        }
+    );
+
+
+    const composer = new THREE.EffectComposer(renderer);
+    composer.addPass(new THREE.RenderPass(scene, camera));
+    const bloom = new THREE.UnrealBloomPass(new THREE.Vector2(mount.clientWidth, mount.clientHeight), 0.2, 0.9, 0.5);
+    composer.addPass(bloom);
+    const fxaaPass = new THREE.ShaderPass(THREE.FXAAShader);
+    fxaaPass.material.uniforms["resolution"].value.set(1 / (mount.clientWidth * renderer.getPixelRatio()), 1 / (mount.clientHeight * renderer.getPixelRatio()));
+    composer.addPass(fxaaPass);
+    composerRef.current = composer;
+
+    const handleResize = () => { if (!mount || !rendererRef.current) return; camera.aspect = mount.clientWidth / mount.clientHeight; camera.updateProjectionMatrix(); renderer.setSize(mount.clientWidth, mount.clientHeight); composer.setSize(mount.clientWidth, mount.clientHeight); fxaaPass.material.uniforms["resolution"].value.set(1 / (mount.clientWidth * renderer.getPixelRatio()), 1 / (mount.clientHeight * renderer.getPixelRatio())); };
+    window.addEventListener("resize", handleResize);
+
+    return () => {
+      window.removeEventListener("resize", handleResize);
+      if (animationFrameId.current) cancelAnimationFrame(animationFrameId.current);
+      if (mount && rendererRef.current && rendererRef.current.domElement) {
+          mount.removeChild(rendererRef.current.domElement);
+      }
+      if (rendererRef.current && typeof rendererRef.current.dispose === 'function') {
+          rendererRef.current.forceContextLoss();
+          rendererRef.current.dispose();
+      }
+    };
+  }, []);
+
+  // === THEME SETUP ===
+  useEffect(() => {
+    const scene = sceneRef.current;
+    const sun = sunRef.current;
+    if (!scene) return;
+
+    if (!scene.fog) {
+        scene.fog = new THREE.Fog(0x87CEEB, 30, 100);
+    }
+
+    let bgColor = new THREE.Color(0x87CEEB);
+    let fogColor = new THREE.Color(0x87CEEB);
+    let sunColor = new THREE.Color(0xFFF5E1);
+    let sunIntensity = 1.0;
+    let sunPosition = new THREE.Vector3(20, 20, 10);
+
+    if (gameState === 'playing' || gameState === 'menu' || gameState === 'challengeInfo') {
+        const currentMode = gameState === 'challengeInfo' ? selectedChallenge : gameMode;
+        switch(currentMode) {
+            case 'Accidents Domestiques':
+                bgColor.set(0xfd5e53);
+                fogColor.set(0xfd5e53);
+                sunColor.set(0xfd9053);
+                sunIntensity = 1.2;
+                sunPosition.set(-20, 10, 10);
+                break;
+            case 'Accidents de la Vie':
+                bgColor.set(0x1a2a3a);
+                fogColor.set(0x1a2a3a);
+                sunColor.set(0x406080);
+                sunIntensity = 1.0;
+                sunPosition.set(8, 15, 10);
+                break;
+            case 'Santé':
+            default:
+                break;
+        }
+    }
+
+    scene.background = bgColor;
+    scene.fog.color.set(fogColor);
+    if (sun) {
+        sun.color.set(sunColor);
+        sun.intensity = sunIntensity;
+        sun.position.copy(sunPosition);
+    }
+
+  }, [gameState, gameMode, selectedChallenge]);
+
+
+  // === CONTROLS ===
+  const moveRunner = useCallback((dir) => { if (gameState !== 'playing') return; setRunnerLane((l) => (dir === "left" ? Math.max(-1, l - 1) : Math.min(1, l + 1))); }, [gameState]);
+  const jump = useCallback(() => { if (gameState !== 'playing' || isJumping || isSliding) return; soundManager.play('jump'); setIsJumping(true); jumpStartTime.current = performance.now(); }, [gameState, isJumping, isSliding]);
+  const slide = useCallback(() => { if (gameState !== 'playing' || isJumping || isSliding) return; soundManager.play('slide'); setIsSliding(true); slideStartTime.current = performance.now(); }, [gameState, isJumping, isSliding]);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (gameState !== 'playing') return;
+      if (e.key === "ArrowLeft" || e.key.toLowerCase() === "q") moveRunner("left");
+      else if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") moveRunner("right");
+      else if (e.key === "ArrowUp" || e.key.toLowerCase() === "z") jump();
+      else if (e.key === "ArrowDown" || e.key.toLowerCase() === "s") slide();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [moveRunner, jump, slide, gameState]);
+
+  // === GAME FLOW MANAGEMENT ===
+  const resetGame = () => {
+    if (winTimeoutRef.current) {
+        clearTimeout(winTimeoutRef.current);
+        winTimeoutRef.current = null;
+    }
+    setScore(0);
+    scoreRef.current = 0;
+    hasWonRef.current = false;
+    setHealth(maxHealth);
+    setRunnerLane(0);
+    setActiveBonus(null);
+    setBonusDuration(0);
+    setLastHitObstacle("");
+    setShowWinNotification(false);
+    invincibilityActiveRef.current = false;
+    speedBoostActiveRef.current = false;
+    slowMoActiveRef.current = false;
+    gameTimeScaleRef.current = 1;
+    speedBoostAppliedRef.current = false;
+
+    [obstaclesRef, bonusesRef, cityRef, particlesRef].forEach(ref => {
+        ref.current.forEach(o => {
+            if (o.mesh) {
+                sceneRef.current.remove(o.mesh);
+                o.mesh.traverse(child => {
+                    if (child.isMesh) {
+                        if (child.geometry && typeof child.geometry.dispose === 'function') child.geometry.dispose();
+                    }
+                });
+            }
+        });
+        ref.current = [];
+    });
+
+    if (runnerRef.current) {
+        const r = runnerRef.current;
+        r.position.set(0, runnerBaseY, 0);
+        r.rotation.y = 0;
+        r.scale.setScalar(0.6);
+        runnerPosRef.current.copy(r.position);
+    }
+    if(cameraRef.current) {
+        cameraRef.current.position.set(0, 3.5, -9.5);
+        cameraRef.current.lookAt(0, 1.2, 20);
+    }
+  }
+
+  const selectChallenge = (challenge) => {
+    setSelectedChallenge(challenge);
+    setGameState('challengeInfo');
+  };
+
+  const startGameFromInfo = () => {
+    const newGameMode = selectedChallenge;
+    const settings = difficultySettings[newGameMode] || difficultySettings['Santé'];
+    runnerSpeedRef.current = settings.initialSpeed;
+    speedIncreaseRateRef.current = settings.speedIncreaseRate;
+    obstacleSpawnIntervalRef.current = settings.obstacleInterval;
+    bonusSpawnIntervalRef.current = settings.bonusInterval;
+
+    setGameMode(newGameMode);
+
+    if (!soundManager.isInitialized) soundManager.init();
+    soundManager.startMusic();
+    resetGame();
+    setGameState('playing');
+  };
+
+  const returnToMenu = () => {
+    if(soundManager.isInitialized) {
+        if(soundManager.music.normal) soundManager.music.normal.stop();
+    }
+    resetGame();
+    setSelectedChallenge(null);
+    setGameMode('normal'); // Reset for menu background
+    setGameState('menu');
+  }
+
+  const getGameOverMessage = () => {
+      if (lastHitObstacle && lastHitObstacle.message) {
+          return lastHitObstacle.message;
+      }
+      return t('gameOverMessageDefault');
+  }
+
+  const toggleSound = () => {
+      if (!soundManager.isInitialized) {
+          soundManager.init().then(() => {
+              soundManager.toggleMute();
+              setIsSoundOn(!isSoundOn);
+          });
+      } else {
+        soundManager.toggleMute();
+        setIsSoundOn(!isSoundOn);
+      }
+  }
+
+  const challenges = [...new Set(obstaclesData.map(o => o.risque))];
+
+  // === RENDER UI ===
+  return (
+    <div className="relative w-full h-screen bg-gray-900 overflow-hidden font-display">
+
+      <div ref={mountRef} className={`w-full h-full ${gameState === 'won' ? 'hidden' : ''}`} />
+
+      {gameState === 'won' && (
+        <VictoryScreen t={t} returnToMenu={returnToMenu} />
+      )}
+
+      <button onClick={toggleSound} className="absolute top-4 right-4 z-30 text-white bg-black/30 p-3 rounded-full hover:bg-black/50 transition-colors">
+        {isSoundOn ? <Icon.SoundOn size={24} strokeWidth={2}/> : <Icon.SoundOff size={24} strokeWidth={2} />}
+      </button>
+
+      {gameState === 'menu' && (
+        <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center z-20 text-white text-center p-4 overflow-y-auto">
+            <div className="absolute top-4 left-4 flex gap-2">
+                <button onClick={() => setLanguage('fr')} className={`lang-btn px-4 py-2 rounded-md text-xl ${language === 'fr' ? 'active' : ''}`}>🇫🇷</button>
+                <button onClick={() => setLanguage('en')} className={`lang-btn px-4 py-2 rounded-md text-xl ${language === 'en' ? 'active' : ''}`}>�🇧</button>
+                <button onClick={() => setLanguage('es')} className={`lang-btn px-4 py-2 rounded-md text-xl ${language === 'es' ? 'active' : ''}`}>🇪🇸</button>
+            </div>
+            <div className="animate-fade-in w-full max-w-4xl">
+                <h1 className="text-3xl md:text-5xl font-bold mb-2 text-shadow-neon">{t('title')}</h1>
+                <p className="text-sm md:text-base mb-6 text-gray-300">{t('subtitle')}</p>
+
+                {!isModelLoaded && <p className="text-lg animate-pulse-blue mb-8">{t('loading')}</p>}
+
+                <div className="bg-black/40 border border-white/20 rounded-lg p-4 my-8">
+                    <h2 className="font-bold text-green-400 text-base md:text-lg mb-4">{t('themedChallenges')}</h2>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      {challenges.map(c => (
+                          <button key={c} onClick={() => selectChallenge(c)} className="btn-3d btn-challenge text-sm md:text-base w-full" disabled={!isModelLoaded}>
+                              {t('challengePrefix')} {c}
+                          </button>
+                      ))}
+                    </div>
+                </div>
+            </div>
+        </div>
+      )}
+
+      {gameState === 'challengeInfo' && (
+        <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center z-20 text-white text-center p-4">
+          <div className="animate-fade-in w-full max-w-4xl">
+            <h1 className="text-2xl md:text-4xl font-bold mb-4">{t('challengePrefix')} {selectedChallenge}</h1>
+            <div className="flex flex-col md:flex-row justify-around gap-6 my-8 text-xs md:text-sm">
+                <div className="bg-red-500/20 border border-red-500 rounded-lg p-3 flex-1">
+                    <h2 className="font-bold text-red-400 text-base md:text-lg mb-2">{t('toAvoid')}</h2>
+                    <ul className="space-y-1 text-left">
+                        {obstaclesData.filter(o => o.risque === selectedChallenge).map(o => <li key={o.type}>{o.emoji} {o.type}</li>)}
+                    </ul>
+                </div>
+                <div className="bg-green-500/20 border border-green-500 rounded-lg p-3 flex-1">
+                    <h2 className="font-bold text-green-400 text-base md:text-lg mb-2">{t('toCollect')}</h2>
+                    <ul className="space-y-1 text-left">
+                        {bonusData.filter(b => b.risque === selectedChallenge).map(b => <li key={b.type}>{b.emoji} {b.type}</li>)}
+                    </ul>
+                </div>
+            </div>
+            <div className="flex gap-4 justify-center">
+                <button onClick={returnToMenu} className="btn-3d btn-back text-lg">
+                    {t('back')}
+                </button>
+                <button onClick={startGameFromInfo} className="btn-3d text-lg">
+                    {t('start')}
+                </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {gameState === 'playing' && (
+        <React.Fragment>
+            <div className="absolute top-4 left-4 right-4 flex items-start justify-between z-10 space-x-4 text-white p-2">
+                <div className="bg-black/50 backdrop-blur-sm rounded-lg px-4 py-2 shadow-lg border border-white/20">
+                    <span className="text-lg font-bold">{t('score')}: {Math.floor(score)}</span>
+                </div>
+
+                <div className="bg-black/50 backdrop-blur-sm rounded-lg p-2 shadow-lg border border-white/20">
+                    <div className="flex items-center space-x-2">
+                        <span className="text-lg font-bold text-red-400">{t('life')}:</span>
+                        <div className="flex space-x-1">
+                            {Array.from({ length: maxHealth }).map((_, i) => (
+                                <Icon.Heart key={i} size={24} fill={i < health ? '#ef4444' : 'none'} className={i < health ? 'text-red-500' : 'text-black/50'} />
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            </div>
+             {showSpeedUpWarning && (
+                <div className="absolute top-1/4 left-1/2 -translate-x-1/2 text-5xl font-extrabold animate-pulse-blue z-20 pointer-events-none">
+                  {t('speedUp')}
+                </div>
+            )}
+            {showWinNotification && (
+                <div className="absolute top-1/3 left-1/2 -translate-x-1/2 text-6xl font-extrabold animate-pulse-blue z-20 pointer-events-none">
+                  {t('victory')}
+                </div>
+            )}
+            <div className="absolute bottom-6 w-full flex justify-center gap-4 z-10 md:hidden">
+                <button onTouchStart={() => moveRunner("left")} className="bg-white/20 text-white p-5 rounded-full shadow-xl active:scale-95 backdrop-blur-sm"><Icon.ChevronLeft size={28} strokeWidth={3} /></button>
+                <button onTouchStart={jump} className="bg-white/20 text-white p-5 rounded-full shadow-xl active:scale-95 backdrop-blur-sm"><Icon.ArrowUp size={28} strokeWidth={3} /></button>
+                <button onTouchStart={slide} className="bg-white/20 text-white p-5 rounded-full shadow-xl active:scale-95 backdrop-blur-sm"><Icon.ArrowDown size={28} strokeWidth={3} /></button>
+                <button onTouchStart={() => moveRunner("right")} className="bg-white/20 text-white p-5 rounded-full shadow-xl active:scale-95 backdrop-blur-sm"><Icon.ChevronRight size={28} strokeWidth={3} /></button>
+            </div>
+        </React.Fragment>
+      )}
+
+      {gameState === 'gameOver' && (
+        <div className="absolute inset-0 bg-black/80 flex items-center justify-center z-20">
+          <div className="bg-gray-800 border-4 border-red-500 p-8 rounded-xl shadow-2xl text-center max-w-lg w-full mx-4 animate-fade-in text-white">
+            <h2 className="text-4xl font-extrabold mb-2 animate-pulse-red">{t('endOfRace')}</h2>
+            <p className="text-lg mb-4">{t('preventionScore')} : <span className="font-bold text-yellow-400">{Math.floor(score)}</span></p>
+
+            <div className="bg-black/30 p-3 rounded-lg text-sm text-cyan-200 italic mb-6">
+                <p>"{getGameOverMessage()}"</p>
+            </div>
+            <button onClick={returnToMenu} className="btn-3d text-lg">
+              {t('replay')}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// Render the React app into the DOM
+ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
